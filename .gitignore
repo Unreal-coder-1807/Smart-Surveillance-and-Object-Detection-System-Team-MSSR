@@ -1,0 +1,28 @@
+# Virtual environments
+.venv/
+virt/
+venv/
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Model weights (re-download with: python download_weights.py)
+models/
+*.pt
+
+# Generated outputs and temporary frame dumps (keep the folders)
+outputs/*
+!outputs/.gitkeep
+runs/
+*.tmp
+
+# Streamlit / IDE / OS
+.streamlit/secrets.toml
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+~$*.docx
