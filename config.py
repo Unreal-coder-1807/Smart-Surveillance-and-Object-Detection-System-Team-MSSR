@@ -48,7 +48,7 @@ class Config:
     models_dir: Path = PROJECT_ROOT / "models"
     sample_image: Path = PROJECT_ROOT / "assets" / "sample_image.jpg"
     sample_text_image: Path = PROJECT_ROOT / "assets" / "sample_text.jpg"
-    sample_video: Path = PROJECT_ROOT / "assets" / "sample_video.mp4"
+    sample_video: Path = PROJECT_ROOT / "assets" / "sample_video_2.mp4"
 
     # --- Preprocessing (resize keeps aspect ratio; all coordinates refer to the
     # resized frame) --------------------------------------------------------
@@ -103,10 +103,24 @@ class Config:
     mog2_var_threshold: float = 16.0
     mog2_detect_shadows: bool = True
     morph_kernel: int = 5
+    shadow_threshold: int = 200  # MOG2 marks shadows as 127; keep only pixels above this
     flow_step: int = 16  # arrow spacing for optical-flow visualisation
+    flow_min_magnitude: float = 1.0  # px/frame; shorter vectors are not drawn
+    flow_arrow_scale: float = 3.0  # arrow length multiplier for visibility
+    # Flow is computed at this fraction of the displayed size, then scaled back
+    # (vectors and grid) to displayed-frame coordinates. 0.5 is ~4x faster than 1.0.
+    flow_scale: float = 0.5
+    # Farneback parameters (OpenCV defaults commonly used for dense flow)
+    flow_pyr_scale: float = 0.5
+    flow_levels: int = 3
+    flow_winsize: int = 15
+    flow_iterations: int = 3
+    flow_poly_n: int = 5
+    flow_poly_sigma: float = 1.2
 
     # --- Video sampling ------------------------------------------------------
     frame_stride: int = 2  # process every Nth frame
+    video_start_sec: float = 0.0  # skip to this point before processing
     max_frames: Optional[int] = 300  # cap per run so the demo stays responsive
 
     # --- OCR -----------------------------------------------------------------

@@ -56,3 +56,77 @@ def draw_faces(frame: np.ndarray, faces: list[dict], label: str = "Face") -> np.
         cv2.rectangle(out, (f["x1"], f["y1"]), (f["x2"], f["y2"]), FACE_COLOR, 2)
         _label(out, label, f["x1"], f["y1"], FACE_COLOR)
     return out
+
+
+# --- motion -------------------------------------------------------------------
+
+MOTION_COLOR = (0, 165, 255)  # orange
+FLOW_COLOR = (0, 255, 255)  # yellow
+
+
+def draw_motion_regions(frame: np.ndarray, regions: list[dict], show_area: bool = False) -> np.ndarray:
+    """Copy of `frame` with background-subtraction regions as thin orange outlines.
+
+    Kept thin and unlabelled by default so track IDs drawn on the same frame stay readable;
+    `show_area=True` adds a "Motion <area>px" label under each region.
+    """
+    out = frame.copy()
+    for r in regions:
+        cv2.rectangle(out, (r["x1"], r["y1"]), (r["x2"], r["y2"]), MOTION_COLOR, 1)
+        if show_area:
+            _label(out, f"Motion {r['area']}px", r["x1"], r["y2"] + 16, MOTION_COLOR)
+    return out
+
+
+def draw_flow_arrows(
+    frame: np.ndarray, flow: np.ndarray, step: int = 16, min_magnitude: float = 1.0, scale: float = 3.0
+) -> np.ndarray:
+    """Copy of `frame` with dense optical flow sampled every `step` px and drawn as arrows.
+
+    Vectors shorter than `min_magnitude` px/frame are skipped; `scale` lengthens arrows for visibility.
+    """
+    out = frame.copy()
+    h, w = flow.shape[:2]
+    ys, xs = np.mgrid[step // 2:h:step, step // 2:w:step].reshape(2, -1)
+    fx, fy = flow[ys, xs].T
+    keep = np.hypot(fx, fy) >= min_magnitude
+    for x, y, dx, dy in zip(xs[keep], ys[keep], fx[keep], fy[keep]):
+        end = (int(round(x + dx * scale)), int(round(y + dy * scale)))
+        cv2.arrowedLine(out, (int(x), int(y)), end, FLOW_COLOR, 1, cv2.LINE_AA, tipLength=0.3)
+    return out
+
+
+# --- tracking -----------------------------------------------------------------
+
+UNTRACKED_COLOR = (160, 160, 160)
+
+
+def track_color(track_id: int) -> tuple[int, int, int]:
+    """Stable, well-separated BGR colour per track ID (golden-ratio hue spacing)."""
+    hue = int((track_id * 0.61803398875 % 1.0) * 179)
+    hsv = np.uint8([[[hue, 220, 255]]])
+    b, g, r = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)[0, 0]
+    return int(b), int(g), int(r)
+
+
+def draw_tracks(
+    frame: np.ndarray,
+    detections: list[dict],
+    trails: Optional[dict[int, list[tuple[int, int]]]] = None,
+) -> np.ndarray:
+    """Copy of `frame` with tracked boxes labelled "#id class conf", one colour per ID.
+
+    Boxes without a track_id are drawn grey. `trails` maps track_id -> recent box centres
+    and is drawn as a polyline so ID persistence is visible across frames.
+    """
+    out = frame.copy()
+    for tid, pts in (trails or {}).items():
+        if len(pts) > 1:
+            cv2.polylines(out, [np.int32(pts)], False, track_color(tid), 2, cv2.LINE_AA)
+    for d in detections:
+        tid = d.get("track_id")
+        color = UNTRACKED_COLOR if tid is None else track_color(tid)
+        cv2.rectangle(out, (d["x1"], d["y1"]), (d["x2"], d["y2"]), color, 2)
+        prefix = "#?" if tid is None else f"#{tid}"
+        _label(out, f"{prefix} {d['class_name']} {d['confidence']:.2f}", d["x1"], d["y1"], color)
+    return out
