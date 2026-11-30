@@ -126,8 +126,17 @@ class Config:
     # --- OCR -----------------------------------------------------------------
     tesseract_cmd: Optional[str] = field(default_factory=find_tesseract)
     ocr_lang: str = "eng"
-    ocr_psm: int = 6
+    ocr_psm: int = 6  # uniform block; read more confident words than 3 (auto) on the sample page
+    # Upscale by up to ocr_upscale, but only until the long side reaches ocr_max_side:
+    # small frames get the full factor, large photos little or none.
     ocr_upscale: float = 2.0
+    ocr_max_side: int = 2000
+    ocr_denoise: str = "nlmeans"  # "nlmeans" (best, ~1 s per photo) | "median" (fast) | "none"
+    ocr_nlmeans_h: float = 10.0
+    # Divide by a morphological-close background estimate before Otsu so shadows / page
+    # curvature don't turn whole areas black. Kernel = this fraction of the long side.
+    ocr_flatten_illumination: bool = True
+    ocr_flatten_kernel_frac: float = 0.04
     ocr_min_conf: float = 50.0
 
     # --- Module toggles ------------------------------------------------------

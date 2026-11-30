@@ -130,3 +130,21 @@ def draw_tracks(
         prefix = "#?" if tid is None else f"#{tid}"
         _label(out, f"{prefix} {d['class_name']} {d['confidence']:.2f}", d["x1"], d["y1"], color)
     return out
+
+
+# --- OCR ------------------------------------------------------------------------
+
+
+def draw_ocr_boxes(frame: np.ndarray, boxes: list[dict], show_text: bool = False) -> np.ndarray:
+    """Copy of `frame` with OCR word boxes coloured by confidence (green >= 80, yellow >= 65, else red).
+
+    Words are not labelled by default (a page has hundreds); `show_text=True` adds them.
+    """
+    out = frame.copy() if frame.ndim == 3 else cv2.cvtColor(frame, cv2.COLOR_GRAY2BGR)
+    for b in boxes:
+        c = b["confidence"]
+        color = (0, 180, 0) if c >= 80 else (0, 200, 255) if c >= 65 else (0, 0, 255)
+        cv2.rectangle(out, (b["x1"], b["y1"]), (b["x2"], b["y2"]), color, 2)
+        if show_text:
+            _label(out, b["text"], b["x1"], b["y1"], color)
+    return out

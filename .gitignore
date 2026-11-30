@@ -19,6 +19,9 @@ outputs/*
 runs/
 *.tmp
 
+# Local development log (not shared yet)
+docs/DEVELOPMENT.md
+
 # Streamlit / IDE / OS
 .streamlit/secrets.toml
 .vscode/
