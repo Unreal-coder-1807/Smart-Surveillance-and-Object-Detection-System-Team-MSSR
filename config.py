@@ -72,12 +72,19 @@ class Config:
     hog_orientations: int = 9
     hog_pixels_per_cell: tuple[int, int] = (8, 8)
     hog_cells_per_block: tuple[int, int] = (2, 2)
+    # ROI is letterboxed to the window's aspect ratio (centered) before resizing,
+    # so shapes are not stretched. Pad pixels use this gray value.
+    hog_pad_value: int = 0
+    hog_roi_class: str = "person"  # YOLO class whose top-confidence box feeds HOG
 
     # --- Haar face detection -------------------------------------------------
     haar_cascade_file: str = "haarcascade_frontalface_default.xml"
     haar_scale_factor: float = 1.1
     haar_min_neighbors: int = 5
     haar_min_size: tuple[int, int] = (30, 30)
+    # Haar uses OpenCV's OpenCL path when available. On Windows with torch loaded that
+    # deadlocks the process at exit (app/tests never terminate), so keep it off.
+    opencv_use_opencl: bool = False
 
     # --- YOLO object detection / tracking -----------------------------------
     yolo_weights: Path = PROJECT_ROOT / "models" / "yolov8n.pt"
@@ -85,7 +92,9 @@ class Config:
     yolo_iou: float = 0.45
     # COCO class names to keep; None keeps every class.
     yolo_classes: Optional[list[str]] = None
-    yolo_device: str = "cpu"
+    # "auto" = CUDA if available else CPU; "cpu"; or "cuda"/"cuda:0"/"0" (falls back to CPU
+    # when CUDA is unavailable or fails at inference time).
+    yolo_device: str = "auto"
     tracker_config: str = "bytetrack.yaml"
 
     # --- Motion --------------------------------------------------------------

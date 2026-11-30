@@ -48,3 +48,4 @@ Use `pipeline.empty_frame_record()` as the starting point.
 - Check the environment: `python tests/test_environment.py`
 - Never install `opencv-python-headless` next to `opencv-python`.
 - Keep `opencv-python<5`. OpenCV 5 removed `cv2.CascadeClassifier`, which Haar face detection needs.
+- Keep OpenCV's OpenCL off (`Config.opencv_use_opencl = False`). With torch loaded, Haar's OpenCL path deadlocks process exit on Windows. The flag is per-thread and Streamlit reruns in new threads, so `FaceDetector.detect` sets it on every call. `tests/test_app.py` fails if the app stops exiting.
