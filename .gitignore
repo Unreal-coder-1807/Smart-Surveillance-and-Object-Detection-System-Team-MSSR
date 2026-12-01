@@ -22,8 +22,21 @@ runs/
 # Local development log (not shared yet)
 docs/DEVELOPMENT.md
 
-# Streamlit / IDE / OS
+# Secrets and local settings
+.env
+.env.*
+*.pem
+*.key
 .streamlit/secrets.toml
+.claude/settings.local.json
+
+# Other tool caches
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Streamlit / IDE / OS
 .vscode/
 .idea/
 .DS_Store
