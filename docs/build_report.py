@@ -461,8 +461,11 @@ h("8.3 Screenshots", 2)
 figure(SHOTS / "01_dashboard.png", "Dashboard start screen: input type, upload, YOLO confidence and class filter.")
 figure(SHOTS / "02_detection.jpg", "Integrated image result: YOLO boxes with class and confidence, Haar "
        "face-like regions and the HOG region of interest. TODO: state the source of this photo and the permission to use it.")
-figure(SHOTS / "03_classical.png", "Classical pipeline: input, HOG visualisation, threshold mask, Canny "
-       "edges, grayscale and CLAHE enhancement. Some panels are scaled to a different aspect ratio for the layout.")
+figure(SHOTS / "03_classical.png", "Classical pipeline on `assets/sample_image.jpg`, saved outputs of one "
+       "`Pipeline.process_image` run: resized input, grayscale, CLAHE enhancement, Canny edges, adaptive threshold "
+       "mask and the HOG visualization of the 64×128 person window (padded top and bottom to the window's "
+       "shape). Assembled by `docs/make_classical_figure.py`; panels are only scaled (full frames halved, "
+       "HOG doubled), keeping their aspect ratios. The black band at the bottom is part of the source image.")
 figure(SHOTS / "04_ocr.png", "OCR: original page, binarised image, word boxes coloured by confidence and "
        "extracted text. TODO: state the source of this page.")
 figure(SHOTS / "05_tracking.png", "Tracking on an overhead concourse, frames 10 and 14: IDs stay on the "
