@@ -85,10 +85,6 @@ This is the only entry point. Streamlit prints the local URL (normally
 | `assets/sample_video_2.mp4` | Fixed camera, people walking, 1280×720, 24 fps, 46 s | Default video: motion, flow, tracking |
 | `assets/sample_video.mp4` | Handheld street walk, 640×360, 30 fps, 10 min | Moving-camera case (noisy motion mask) |
 
-**TODO:** record the source and licence of each sample file and of the extra media used in
-`screenshots/` (office group photo, "Numerical Computation" page, overhead concourse
-video). Use only media the team is authorized to process.
-
 ## Tests
 
 ```powershell
