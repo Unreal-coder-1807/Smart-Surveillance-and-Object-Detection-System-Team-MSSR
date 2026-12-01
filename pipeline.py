@@ -332,6 +332,7 @@ class Pipeline:
         out_dir: str | Path,
         progress_cb: Optional[ProgressCallback] = None,
         cfg: Optional[Config] = None,
+        preview_cb: Optional[Callable[[np.ndarray, dict], None]] = None,
     ) -> tuple[Optional[str], list[dict[str, Any]], dict[str, np.ndarray]]:
         """Process every cfg.frame_stride-th frame of a video (from cfg.video_start_sec, at most
         cfg.max_frames) with all image modules plus tracking and motion; OCR on every
@@ -340,7 +341,9 @@ class Pipeline:
         Motion (new MOG2 + flow state) and tracking (IDs restart at 1) are reset for each call.
         Writes to out_dir: annotated.mp4 (H.264 via imageio-ffmpeg, at the effective sampled
         frame rate), records.json, frames.csv, detections.csv, summary.json and samples/*.jpg.
-        progress_cb(done, total_estimate, record) is called after each processed frame.
+        progress_cb(done, total_estimate, record) is called after each processed frame;
+        preview_cb(annotated_bgr, record) too, for a live preview (callers should throttle display).
+        Sample frames also keep their preprocessing, segmentation and HOG images.
 
         Returns (annotated video path or None if writing failed, records, sample_images).
         The run summary is also kept in self.last_video_summary.
@@ -412,6 +415,8 @@ class Pipeline:
                         writer, video_path = None, None
                 if n in sample_at:
                     self._keep_sample(record, images, annotated, out_dir, sample_images)
+                if preview_cb is not None:
+                    preview_cb(annotated, record)
         finally:
             if writer is not None:
                 writer.close()
@@ -427,14 +432,14 @@ class Pipeline:
 
     @staticmethod
     def _sample_positions(total: int, count: int) -> set[int]:
-        """Processed-frame positions to keep as samples, evenly spread (skipping frame 0: no motion yet)."""
+        """Processed-frame positions to keep as samples, evenly spread over the interior of the run.
+
+        Not the first frames: MOG2 needs a few frames to learn the background (measured: 0%
+        foreground for the first 5 processed frames), so an early sample shows an empty mask.
+        """
         if total <= 0 or count <= 0:
             return set()
-        if total == 1:
-            return {0}
-        if count == 1:
-            return {total // 2}
-        return {max(1, round(k * (total - 1) / (count - 1))) for k in range(count)}
+        return {min(total - 1, round(k * total / (count + 1))) for k in range(1, count + 1)}
 
     @staticmethod
     def _update_trails(trails: dict, detections: list[dict], length: int) -> dict[int, list[tuple[int, int]]]:
@@ -452,14 +457,19 @@ class Pipeline:
     @staticmethod
     def _keep_sample(record: dict, images: dict, annotated: np.ndarray, out_dir: Path, samples: dict) -> None:
         tag = f"frame_{record['frame_index']:06d}"
-        picks = {"annotated": annotated, "motion_mask": images.get("motion_mask"), "flow": images.get("flow_vis")}
+        picks = {"annotated": annotated, "motion_mask": images.get("motion_mask"), "flow": images.get("flow_vis"),
+                 "resized": images.get("resized"), "gray": images.get("gray"), "enhanced": images.get("enhanced"),
+                 "edges": images.get("edges"), "threshold_mask": images.get("mask"),
+                 "contours": images.get("contours"), "hog_window": images.get("hog_window"),
+                 "hog_visualization": images.get("hog_visualization")}
         for name, img in picks.items():
             if img is None:
                 continue
             samples[f"{tag}_{name}"] = img
+            ext = "png" if img.ndim == 2 else "jpg"  # masks/edges stay lossless
             try:
                 record["artifacts"][name] = _call("io_utils", io_utils.save_image, img,
-                                                  out_dir / "samples" / f"{tag}_{name}.jpg")
+                                                  out_dir / "samples" / f"{tag}_{name}.{ext}")
             except ModuleError as e:
                 record["metrics"]["errors"]["io_utils"] = str(e)
 
