@@ -13,7 +13,6 @@ import streamlit as st
 
 from config import Config
 from pipeline import HOG_SOURCE_PERSON, ModuleError, Pipeline
-from utils.drawing import draw_detections, draw_faces
 
 HOG_SOURCE_LABELS = {HOG_SOURCE_PERSON: "Person ROI", "full_frame": "Full frame"}
 
@@ -76,6 +75,7 @@ def main() -> None:
         enable_obj = st.checkbox("YOLO object detection", base.enable_objects)
         enable_faces = st.checkbox("Haar face detection", base.enable_faces)
         enable_hog = st.checkbox("HOG features", base.enable_hog)
+        enable_ocr = st.checkbox("OCR (Tesseract)", base.enable_ocr)
         conf = st.slider("YOLO confidence", 0.05, 0.95, base.yolo_conf, 0.05)
         st.header("Status")
         st.write("Tesseract:", "found" if base.tesseract_cmd else "not found")
@@ -87,26 +87,23 @@ def main() -> None:
         return
 
     cfg = replace(base, enable_segmentation=enable_seg, enable_objects=enable_obj,
-                  enable_faces=enable_faces, enable_hog=enable_hog, yolo_conf=conf)
+                  enable_faces=enable_faces, enable_hog=enable_hog, enable_ocr=enable_ocr,
+                  yolo_conf=conf)
     image, name = load_input(uploaded, cfg)
     try:
         with st.spinner("Processing..."):
-            out = pipe.process_image(image, cfg)
+            annotated, record, images = pipe.process_image(image, cfg)
     except ModuleError as e:
         st.error(str(e))
         return
 
-    record, images = out["record"], out["images"]
     m = record["metrics"]
     for msg in m["errors"].values():
         st.error(msg)
 
-    hog_box = m.get("hog_roi") if m.get("hog_source") == HOG_SOURCE_PERSON else None
-    annotated = draw_faces(draw_detections(images["resized"], record["detections"], hog_box), record["faces"])
-
     left, right = st.columns([3, 2])
     with left:
-        st.image(rgb(annotated), caption=f"{name}: objects (blue), faces (green), HOG ROI (red)", width="stretch")
+        st.image(rgb(annotated), caption=f"{name}: objects (blue), faces (green), HOG ROI (red), OCR words", width="stretch")
         st.caption("Face boxes mark face-like regions only; no identity recognition is performed.")
     with right:
         c1, c2, c3 = st.columns(3)
@@ -126,6 +123,17 @@ def main() -> None:
             st.info("No objects detected.")
 
     show_hog(record, images)
+
+    if cfg.enable_ocr:
+        st.subheader("OCR text")
+        if "ocr" in m["errors"]:
+            st.info("OCR did not run; see the error above.")
+        elif record["ocr_text"]:
+            st.caption(f"{m['ocr_word_count']} words at confidence >= {cfg.ocr_min_conf:.0f} "
+                       f"(mean {m['ocr_mean_confidence']}). OCR output may be incomplete or wrong.")
+            st.text(record["ocr_text"])
+        else:
+            st.info("No text found.")
 
     if cfg.enable_segmentation and "edges" in images:
         st.subheader("Preprocessing and segmentation")

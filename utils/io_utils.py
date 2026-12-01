@@ -2,11 +2,97 @@
 
 from __future__ import annotations
 
+import csv
+import json
 from pathlib import Path
-from typing import Iterator, Optional
+from typing import Any, Iterable, Iterator, Optional
 
 import cv2
 import numpy as np
+
+
+# --- results serialization ---------------------------------------------------------
+
+FRAME_CSV_FIELDS = [
+    "frame_index", "timestamp_sec", "object_count", "track_ids", "face_count", "motion_region_count",
+    "foreground_ratio", "mean_flow", "ocr_ran", "ocr_word_count", "ocr_mean_confidence", "ocr_text",
+    "processing_ms", "errors",
+]
+BOX_CSV_FIELDS = ["frame_index", "timestamp_sec", "kind", "label", "confidence", "track_id",
+                  "x1", "y1", "x2", "y2", "area"]
+
+
+def save_json(obj: Any, path: str | Path) -> Path:
+    """Write plain-Python data as indented UTF-8 JSON. Fails loudly on numpy values."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(obj, indent=1, ensure_ascii=False), encoding="utf-8")
+    return path
+
+
+def frame_rows(records: Iterable[dict]) -> list[dict]:
+    """One summary row per frame record (counts, motion, OCR, timing, errors)."""
+    rows = []
+    for r in records:
+        m = r["metrics"]
+        rows.append({
+            "frame_index": r["frame_index"], "timestamp_sec": r["timestamp_sec"],
+            "object_count": len(r["detections"]),
+            "track_ids": " ".join(str(d["track_id"]) for d in r["detections"] if d.get("track_id") is not None),
+            "face_count": len(r["faces"]), "motion_region_count": len(r["motion_regions"]),
+            "foreground_ratio": m.get("foreground_ratio"), "mean_flow": m.get("mean_flow"),
+            "ocr_ran": m.get("ocr_ran", False), "ocr_word_count": m.get("ocr_word_count"),
+            "ocr_mean_confidence": m.get("ocr_mean_confidence"), "ocr_text": r["ocr_text"],
+            "processing_ms": m.get("processing_ms"), "errors": " | ".join(m.get("errors", {}).values()),
+        })
+    return rows
+
+
+def box_rows(records: Iterable[dict]) -> list[dict]:
+    """One row per box: kind = object (YOLO), face (Haar) or motion (MOG2 region)."""
+    rows = []
+    for r in records:
+        base = {"frame_index": r["frame_index"], "timestamp_sec": r["timestamp_sec"]}
+        for d in r["detections"]:
+            rows.append({**base, "kind": "object", "label": d["class_name"], "confidence": d["confidence"],
+                         "track_id": d.get("track_id"), **{k: d[k] for k in ("x1", "y1", "x2", "y2")}})
+        for f in r["faces"]:
+            rows.append({**base, "kind": "face", "label": "face", **{k: f[k] for k in ("x1", "y1", "x2", "y2")}})
+        for g in r["motion_regions"]:
+            rows.append({**base, "kind": "motion", "label": "motion", "area": g["area"],
+                         **{k: g[k] for k in ("x1", "y1", "x2", "y2")}})
+    return rows
+
+
+def save_csv(rows: list[dict], path: str | Path, fields: list[str]) -> Path:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
+        w.writeheader()
+        w.writerows(rows)
+    return path
+
+
+def save_results(records: list[dict], out_dir: str | Path, summary: Optional[dict] = None) -> dict[str, str]:
+    """Write records.json, frames.csv, detections.csv (and summary.json). Returns name -> path."""
+    out_dir = Path(out_dir)
+    paths = {
+        "records_json": save_json(records, out_dir / "records.json"),
+        "frames_csv": save_csv(frame_rows(records), out_dir / "frames.csv", FRAME_CSV_FIELDS),
+        "detections_csv": save_csv(box_rows(records), out_dir / "detections.csv", BOX_CSV_FIELDS),
+    }
+    if summary is not None:
+        paths["summary_json"] = save_json(summary, out_dir / "summary.json")
+    return {k: str(v) for k, v in paths.items()}
+
+
+def save_image(img: np.ndarray, path: str | Path) -> str:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not cv2.imwrite(str(path), img):
+        raise OSError(f"io_utils: could not write {path}")
+    return str(path)
 
 
 def iter_video_frames(

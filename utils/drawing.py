@@ -132,6 +132,20 @@ def draw_tracks(
     return out
 
 
+# --- status bar -------------------------------------------------------------------
+
+
+def draw_hud(frame: np.ndarray, text: str) -> np.ndarray:
+    """Copy of `frame` with a one-line status bar (e.g. frame index, counts, FPS) at the top left."""
+    out = frame.copy()
+    (tw, th), base = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
+    overlay = out.copy()
+    cv2.rectangle(overlay, (0, 0), (min(out.shape[1], tw + 12), th + base + 10), (0, 0, 0), -1)
+    cv2.addWeighted(overlay, 0.6, out, 0.4, 0, dst=out)
+    cv2.putText(out, text, (6, th + 5), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1, cv2.LINE_AA)
+    return out
+
+
 # --- OCR ------------------------------------------------------------------------
 
 

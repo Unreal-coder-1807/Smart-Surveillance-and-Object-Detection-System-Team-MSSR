@@ -114,7 +114,7 @@ class MotionAnalyzer:
             mask = np.zeros_like(mask)
         regions = [] if is_first else self._regions(mask)
 
-        if self.prev_gray is None:
+        if self.prev_gray is None or not self.cfg.enable_optical_flow:
             flow, flow_vis, mean_flow = None, frame.copy(), 0.0
         else:
             flow = self._flow(gray)

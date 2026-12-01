@@ -85,6 +85,9 @@ class Config:
     # Haar uses OpenCV's OpenCL path when available. On Windows with torch loaded that
     # deadlocks the process at exit (app/tests never terminate), so keep it off.
     opencv_use_opencl: bool = False
+    # OpenCV worker threads. Ultralytics sets OpenCV to single-threaded on import; YOLO loading
+    # restores this value (None = OpenCV's own default, i.e. all cores).
+    opencv_threads: Optional[int] = None
 
     # --- YOLO object detection / tracking -----------------------------------
     yolo_weights: Path = PROJECT_ROOT / "models" / "yolov8n.pt"
@@ -138,6 +141,16 @@ class Config:
     ocr_flatten_illumination: bool = True
     ocr_flatten_kernel_frac: float = 0.04
     ocr_min_conf: float = 50.0
+    # Text is reported only if at least this fraction of the words Tesseract found reach
+    # ocr_min_conf. Measured: text page 0.86; street photo 0.29; video frames 0.08-0.15 (junk).
+    ocr_min_word_ratio: float = 0.5
+    # Video: OCR runs on processed frames 0, N, 2N, ... (about 1-2 s per call), with a faster denoiser.
+    ocr_every_n: int = 15
+    ocr_video_denoise: str = "median"
+
+    # --- Video overlays --------------------------------------------------------
+    track_trail_len: int = 30  # box centres kept per track ID for the trail polyline
+    video_sample_count: int = 3  # annotated sample frames returned/saved per video
 
     # --- Module toggles ------------------------------------------------------
     enable_preprocessing: bool = True

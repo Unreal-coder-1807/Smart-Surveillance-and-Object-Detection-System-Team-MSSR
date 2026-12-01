@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 import cv2
 import numpy as np
@@ -55,8 +55,8 @@ class OCRReader:
         long_side = max(h, w)
         return max(1.0, min(float(self.cfg.ocr_upscale), self.cfg.ocr_max_side / long_side))
 
-    def _denoise(self, gray: np.ndarray) -> np.ndarray:
-        method = self.cfg.ocr_denoise
+    def _denoise(self, gray: np.ndarray, method: Optional[str] = None) -> np.ndarray:
+        method = method or self.cfg.ocr_denoise
         if method == "nlmeans":
             return cv2.fastNlMeansDenoising(gray, None, self.cfg.ocr_nlmeans_h, 7, 21)
         if method == "median":
@@ -79,12 +79,15 @@ class OCRReader:
         flat = cv2.divide(gray, background, scale=255)
         return cv2.bitwise_not(flat) if inverted else flat
 
-    def preprocess(self, frame: np.ndarray) -> tuple[np.ndarray, float]:
-        """Return (binary image for Tesseract, scale applied). Dark text on white; input unchanged."""
+    def preprocess(self, frame: np.ndarray, denoise: Optional[str] = None) -> tuple[np.ndarray, float]:
+        """Return (binary image for Tesseract, scale applied). Dark text on white; input unchanged.
+
+        `denoise` overrides cfg.ocr_denoise for this call (e.g. "median" for video frames).
+        """
         if frame is None or not isinstance(frame, np.ndarray) or frame.size == 0 or frame.ndim not in (2, 3):
             raise ValueError(f"ocr: expected a BGR or grayscale image, got {getattr(frame, 'shape', type(frame))}")
         gray = frame if frame.ndim == 2 else cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-        gray = self._denoise(gray)  # before upscaling: same effect, fewer pixels
+        gray = self._denoise(gray, denoise)  # before upscaling: same effect, fewer pixels
         scale = self._scale_for(*gray.shape)
         if scale > 1.0:
             gray = cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
@@ -103,15 +106,20 @@ class OCRReader:
         lines = [ln.rstrip() for ln in text.replace("\x0c", "").splitlines()]
         return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip("\n")
 
-    def _boxes(self, binary: np.ndarray, scale: float, width: int, height: int) -> list[dict[str, Any]]:
+    def _boxes(self, binary: np.ndarray, scale: float, width: int, height: int) -> tuple[list[dict[str, Any]], int]:
+        """Return (confident word boxes in input coordinates, number of words Tesseract found)."""
         data = pytesseract.image_to_data(
             binary, lang=self.cfg.ocr_lang, config=self._tess_config, output_type=pytesseract.Output.DICT
         )
-        boxes = []
+        boxes, found = [], 0
         for i, word in enumerate(data["text"]):
             word = (word or "").strip()
+            if not word:  # layout rows (conf -1) have no text
+                continue
+            found += 1
             conf = float(data["conf"][i])
-            if not word or conf < self.cfg.ocr_min_conf:  # conf is -1 for non-word layout rows
+            # Pure punctuation ("|", "=", "\") is what Tesseract reads in edges and texture.
+            if conf < self.cfg.ocr_min_conf or not any(ch.isalnum() for ch in word):
                 continue
             x, y, w, h = (data[k][i] / scale for k in ("left", "top", "width", "height"))
             x1, y1 = max(0, int(np.floor(x))), max(0, int(np.floor(y)))
@@ -123,30 +131,45 @@ class OCRReader:
                 "x1": x1, "y1": y1, "x2": x2, "y2": y2,
                 "block": int(data["block_num"][i]), "line": int(data["line_num"][i]),
             })
-        return boxes
+        return boxes, found
 
-    def read(self, frame: np.ndarray) -> dict[str, Any]:
+    def read(self, frame: np.ndarray, denoise: Optional[str] = None) -> dict[str, Any]:
         """OCR one BGR (or grayscale) frame. The frame is not modified.
 
-        Returns {text, boxes, mean_confidence, scale, processed}:
-        - text: image_to_string output with line breaks preserved ("" if nothing found)
-        - boxes: words with confidence >= cfg.ocr_min_conf as
+        `denoise` overrides cfg.ocr_denoise for this call ("nlmeans", "median" or "none").
+
+        Returns {text, boxes, mean_confidence, word_ratio, accepted, raw_text, scale, processed}:
+        - text: image_to_string output with line breaks preserved; "" if nothing was found or
+          the result was rejected as noise (see accepted)
+        - boxes: words with confidence >= cfg.ocr_min_conf containing a letter or digit, as
           {text, confidence, x1, y1, x2, y2, block, line} in INPUT-frame pixel coordinates
+        - word_ratio: confident words / all words Tesseract found (None if it found none)
+        - accepted: word_ratio >= cfg.ocr_min_word_ratio. Scenes without text make Tesseract
+          read edges and texture as low-confidence junk; then text and boxes are emptied and
+          the unfiltered string is kept in raw_text.
         - mean_confidence: mean confidence of the kept words (None if no words)
         - scale: upscale factor used internally; processed: the binary image Tesseract saw
         """
-        binary, scale = self.preprocess(frame)
+        binary, scale = self.preprocess(frame, denoise)
         try:
             raw = pytesseract.image_to_string(binary, lang=self.cfg.ocr_lang, config=self._tess_config)
             h, w = frame.shape[:2]
-            boxes = self._boxes(binary, scale, w, h)
+            boxes, found = self._boxes(binary, scale, w, h)
         except pytesseract.TesseractError as e:
             raise RuntimeError(f"ocr: Tesseract failed: {e}") from e
+        ratio = len(boxes) / found if found else None
+        accepted = ratio is not None and ratio >= self.cfg.ocr_min_word_ratio
+        text = self._clean_text(raw)
+        if not accepted:
+            boxes = []
         confs = [b["confidence"] for b in boxes]
         return {
-            "text": self._clean_text(raw),
+            "text": text if accepted else "",
             "boxes": boxes,
             "mean_confidence": round(float(np.mean(confs)), 1) if confs else None,
+            "word_ratio": None if ratio is None else round(ratio, 3),
+            "accepted": accepted,
+            "raw_text": text,
             "scale": round(scale, 4),
             "processed": binary,
         }

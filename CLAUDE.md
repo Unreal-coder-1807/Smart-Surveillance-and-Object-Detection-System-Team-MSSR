@@ -49,3 +49,4 @@ Use `pipeline.empty_frame_record()` as the starting point.
 - Never install `opencv-python-headless` next to `opencv-python`.
 - Keep `opencv-python<5`. OpenCV 5 removed `cv2.CascadeClassifier`, which Haar face detection needs.
 - Keep OpenCV's OpenCL off (`Config.opencv_use_opencl = False`). With torch loaded, Haar's OpenCL path deadlocks process exit on Windows. The flag is per-thread and Streamlit reruns in new threads, so `FaceDetector.detect` sets it on every call. `tests/test_app.py` fails if the app stops exiting.
+- Importing Ultralytics makes OpenCV single-threaded (`cv2.setNumThreads(0)`). `YoloBase.__init__` restores it (`Config.opencv_threads`); without that Haar, HOG and OCR run 2-4x slower.

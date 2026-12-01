@@ -24,7 +24,7 @@ from modules.object_detection import best_of_class  # noqa: E402
 from pipeline import HOG_SOURCE_FULL, HOG_SOURCE_PERSON, Pipeline  # noqa: E402
 from utils.drawing import draw_detections  # noqa: E402
 
-CFG = Config()
+CFG = Config(enable_ocr=False)  # OCR is covered by test_pipeline.py; keeps these fast
 OUT = CFG.outputs_dir / "pipeline_hog"
 WIN_W, WIN_H = CFG.hog_window
 
@@ -32,6 +32,11 @@ WIN_W, WIN_H = CFG.hog_window
 def save(name: str, image: np.ndarray) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     assert cv2.imwrite(str(OUT / name), image)
+
+
+def run(pipe: Pipeline, image: np.ndarray, cfg: Config) -> dict:
+    annotated, record, images = pipe.process_image(image, cfg)
+    return {"annotated": annotated, "record": record, "images": images}
 
 
 def padded_aspect(roi, padding) -> float:
@@ -94,7 +99,7 @@ def test_best_of_class_picks_highest_confidence_person():
 # --- pipeline: person ROI case ----------------------------------------------
 
 def test_pipeline_uses_top_person_box(pipe, sample):
-    out = pipe.process_image(sample, CFG)
+    out = run(pipe, sample, CFG)
     rec, m = out["record"], out["record"]["metrics"]
     assert m["errors"] == {}
     persons = [d for d in rec["detections"] if d["class_name"] == "person"]
@@ -129,7 +134,7 @@ def _assert_full_frame(out, reason: str):
 
 
 def test_pipeline_full_frame_when_yolo_off(pipe, sample):
-    out = pipe.process_image(sample, replace(CFG, enable_objects=False))
+    out = run(pipe, sample, replace(CFG, enable_objects=False))
     _assert_full_frame(out, "object detection disabled")
     assert out["record"]["detections"] == []
     save("yolo_off_hog_window.png", out["images"]["hog_window"])
@@ -138,7 +143,7 @@ def test_pipeline_full_frame_when_yolo_off(pipe, sample):
 
 def test_pipeline_full_frame_when_no_person(pipe, sample):
     # YOLO runs but is restricted to non-person classes, so no person can be found.
-    out = pipe.process_image(sample, replace(CFG, yolo_classes=["laptop", "book", "chair"]))
+    out = run(pipe, sample, replace(CFG, yolo_classes=["laptop", "book", "chair"]))
     assert out["record"]["detections"], "YOLO should still detect the other objects"
     _assert_full_frame(out, "no person detected")
     save("no_person_hog_window.png", out["images"]["hog_window"])
@@ -146,18 +151,18 @@ def test_pipeline_full_frame_when_no_person(pipe, sample):
 
 def test_pipeline_full_frame_on_blank_image(pipe):
     blank = np.full((480, 640, 3), 127, np.uint8)
-    out = pipe.process_image(blank, CFG)
+    out = run(pipe, blank, CFG)
     assert out["record"]["detections"] == []
     _assert_full_frame(out, "no person detected")
 
 
 def test_model_loaded_once(pipe, sample):
     first = pipe.detector
-    pipe.process_image(sample, CFG)
+    run(pipe, sample, CFG)
     assert pipe.detector is first
 
 
 def test_pipeline_does_not_modify_input(pipe, sample):
     before = sample.copy()
-    pipe.process_image(sample, CFG)
+    run(pipe, sample, CFG)
     assert np.array_equal(sample, before)

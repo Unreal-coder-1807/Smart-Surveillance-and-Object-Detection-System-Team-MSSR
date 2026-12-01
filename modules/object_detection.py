@@ -12,11 +12,15 @@ from __future__ import annotations
 import logging
 from typing import Any, Callable, Optional
 
+import cv2
 import numpy as np
 
 from config import Config
 
 log = logging.getLogger(__name__)
+
+# OpenCV's thread count before Ultralytics is imported (Ultralytics sets it to 0 = single thread).
+_CV_DEFAULT_THREADS = cv2.getNumThreads()
 
 
 def resolve_device(requested: str) -> tuple[str, Optional[str]]:
@@ -50,6 +54,11 @@ class YoloBase:
                 f"{self.module}: weights not found at {cfg.yolo_weights}; run: python download_weights.py"
             )
         from ultralytics import YOLO
+
+        # Importing Ultralytics calls cv2.setNumThreads(0) (meant for its training DataLoader).
+        # That makes every other OpenCV step single-threaded: measured Haar 347 -> 94 ms,
+        # OCR 5.1 -> 2.1 s, HOG 145 -> 34 ms once restored.
+        cv2.setNumThreads(cfg.opencv_threads or _CV_DEFAULT_THREADS)
 
         self.cfg = cfg
         self.model = YOLO(str(cfg.yolo_weights))
