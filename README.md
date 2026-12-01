@@ -54,7 +54,9 @@ If Tesseract is missing, the app still runs and the OCR module reports
 
 Object detection and tracking use the Ultralytics pretrained `yolov8n.pt` (COCO, 80
 classes). `python download_weights.py` downloads it once into `models/`, which is
-git-ignored. There is no custom training. Face detection uses OpenCV's bundled
+git-ignored. If the file is missing when the app first loads YOLO (for example on Streamlit
+Community Cloud, where `models/` is not in the repository), it is downloaded automatically
+(~6 MB, needs internet access). There is no custom training. Face detection uses OpenCV's bundled
 `haarcascade_frontalface_default.xml`, so it needs no download.
 
 ## Run

@@ -171,6 +171,28 @@ def test_missing_weights_raise():
         ObjectDetector(replace(CFG, yolo_weights=CFG.models_dir / "missing.pt"))
 
 
+def test_missing_weights_download_failure_names_module(tmp_path, monkeypatch):
+    import download_weights
+
+    def offline(cfg=None):
+        raise ConnectionError("no network")
+
+    monkeypatch.setattr(download_weights, "ensure_weights", offline)
+    with pytest.raises(FileNotFoundError, match=r"object_detection.*ConnectionError: no network.*download_weights"):
+        ObjectDetector(replace(CFG, yolo_weights=tmp_path / "yolov8n.pt"))
+
+
+def test_missing_weights_downloaded_on_first_use(tmp_path, pre):
+    """Cloud deployment: models/ is not in the repository, so the weights download when YOLO loads."""
+    target = tmp_path / "models" / "yolov8n.pt"
+    try:
+        detector = ObjectDetector(replace(CFG, yolo_weights=target))
+    except FileNotFoundError as e:
+        pytest.skip(f"no network for the weights download: {e}")
+    assert target.is_file()
+    assert detector.detect(pre["resized"]), "downloaded weights should detect objects on the sample image"
+
+
 def test_rejects_gray_input(detector, pre):
     with pytest.raises(ValueError, match="object_detection"):
         detector.detect(pre["gray"])

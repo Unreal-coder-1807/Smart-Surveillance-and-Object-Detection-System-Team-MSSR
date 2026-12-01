@@ -11,7 +11,7 @@ deviation in the report's limitations section.
 - **Never modify input frames.** Draw overlays on a copy (`frame.copy()`).
 - **Coordinates refer to the resized, displayed frame.** Run detection on the resized frame, or scale boxes back to it before drawing or recording them.
 - **Load models once.** YOLO, the Haar cascade and the Tesseract path load once per session (`st.cache_resource`). Create one MOG2 and tracker state per video stream, never per frame.
-- **No custom training.** Use the pretrained `yolov8n.pt` only (cached in `models/` by `python download_weights.py`).
+- **No custom training.** Use the pretrained `yolov8n.pt` only (cached in `models/` by `python download_weights.py`; `YoloBase` calls `download_weights.ensure_weights` if the file is missing, e.g. on a cloud deploy).
 - **No identity recognition claims.** Haar finds face-like regions; YOLO labels are model predictions. Never claim recognition, threat or intent detection.
 - **Errors name the failing module.** Wrap each module call at the pipeline boundary and raise or show `[module_name] ErrorType: message`, as `pipeline.ModuleError` does. Never swallow exceptions silently.
 

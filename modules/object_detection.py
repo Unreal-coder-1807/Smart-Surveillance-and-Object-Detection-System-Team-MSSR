@@ -50,9 +50,16 @@ class YoloBase:
 
     def __init__(self, cfg: Config):
         if not cfg.yolo_weights.is_file():
-            raise FileNotFoundError(
-                f"{self.module}: weights not found at {cfg.yolo_weights}; run: python download_weights.py"
-            )
+            # Not in the repository (models/ is git-ignored), e.g. on a fresh cloud deployment.
+            from download_weights import ensure_weights
+
+            try:
+                ensure_weights(cfg)
+            except Exception as e:  # noqa: BLE001 - re-raised with module name and fix
+                raise FileNotFoundError(
+                    f"{self.module}: weights not found at {cfg.yolo_weights} and the download failed "
+                    f"({type(e).__name__}: {e}); run: python download_weights.py"
+                ) from e
         from ultralytics import YOLO
 
         # Importing Ultralytics calls cv2.setNumThreads(0) (meant for its training DataLoader).
