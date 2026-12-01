@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 AI Smart Surveillance and Object Detection: a Python academic prototype. The spec is
-`docs/AI_Smart_Surveillance_Project_Source_of_Truth.docx`. Follow it, and record any
+`docs/AI_Smart_Surveillance_Project_Source_of_Truth.docx` (local only: git-ignored, not in the repository). Follow it, and record any
 deviation in the report's limitations section.
 
 ## Rules

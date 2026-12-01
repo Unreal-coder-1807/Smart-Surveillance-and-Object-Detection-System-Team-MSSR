@@ -1,0 +1,45 @@
+# Virtual environments
+.venv/
+virt/
+venv/
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Model weights (re-download with: python download_weights.py)
+models/
+*.pt
+
+# Generated outputs and temporary frame dumps (keep the folders)
+outputs/*
+!outputs/.gitkeep
+runs/
+*.tmp
+
+# Local development log (not shared yet)
+docs/DEVELOPMENT.md
+docs/AI_Smart_Surveillance_Project_Source_of_Truth.docx
+
+# Secrets and local settings
+.env
+.env.*
+*.pem
+*.key
+.streamlit/secrets.toml
+.claude/settings.local.json
+
+# Other tool caches
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Streamlit / IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+~$*.docx

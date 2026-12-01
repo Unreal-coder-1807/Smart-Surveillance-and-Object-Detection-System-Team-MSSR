@@ -194,8 +194,8 @@ todo("team name, member names and student IDs")
 todo("course, institution and supervisor")
 para(f"Report generated: {date.today().isoformat()} from the repository state "
      f"({ENV.get('yolo_weights', 'yolov8n.pt')}, Python {ENV.get('python', '?')}).")
-para("Specification: `docs/AI_Smart_Surveillance_Project_Source_of_Truth.docx` (Implementation "
-     "Handbook v1.0). Test evidence: `docs/test_results.md`.")
+para("Specification: AI-Powered Smart Surveillance and Object Detection System, Implementation "
+     "Handbook v1.0 (not included in the repository). Test evidence: `docs/test_results.md`.")
 doc.add_page_break()
 
 # --- 1. Abstract and problem statement --------------------------------------------------

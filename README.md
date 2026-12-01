@@ -107,7 +107,7 @@ python tests/acceptance.py          # handbook tests T01-T08 -> docs/test_result
 | `assets/` | sample image, text image and videos |
 | `outputs/` | annotated images/videos and JSON/CSV results (generated, git-ignored) |
 | `screenshots/` | evidence screenshots |
-| `docs/` | project handbook, test results and report |
+| `docs/` | test results, project report and the scripts that build the report and figure 3 (the project handbook is kept locally, not in the repository) |
 | `tests/` | environment check, unit/integration tests, acceptance run |
 
 ## Limitations
